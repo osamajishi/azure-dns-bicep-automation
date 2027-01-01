@@ -1,24 +1,38 @@
-# Automated Azure Public DNS Zone & Round-Robin Resolution via Bicep
+# Deploying an Azure Public DNS Zone with Bicep
 
-![Azure](https://img.shields.io/badge/Azure-0089D6?style=flat&logo=microsoft-azure&logoColor=white)
-![IaC-Bicep](https://img.shields.io/badge/IaC-Bicep-blue?style=flat)
-![Status](https://img.shields.io/badge/Deployment-Validated-brightgreen?style=flat)
+## Objective
 
-## 1. Business Problem & Architecture Overview
+Deploy an Azure Public DNS zone with a round-robin A record using Bicep, and validate name resolution against the authoritative Azure DNS name servers.
 
-### The Business Challenge
-Manual DNS management via the Azure Portal presents major operational risks: configuration drift, zero change traceability, and human error during disaster recovery or multi-region failover. To guarantee deterministic deployments and auditability, authoritative domain hosting must be codified as Infrastructure-as-Code (IaC).
+## Resources Created
 
-### Architecture Summary
-* **Authoritative DNS Hosting**: Deploys an Azure Public DNS Zone on Microsoft’s Anycast network for low-latency, globally redundant resolution.
-* **Round-Robin A-Records**: Maps a single host (`www`) across multiple target IPv4 endpoints (`1.2.3.4` and `1.2.3.5`) to distribute incoming traffic evenly at the DNS layer.
-* **Root Apex Governance**: Relies on native Azure platform management for root `NS` and `SOA` records, preventing configuration overwrites.
+- Public DNS zone `dnstest.site`, global location
+- A record `www` with TTL 3600 pointing to `1.2.3.4` and `1.2.3.5` for round-robin resolution
+- Azure DNS name servers `ns1-04.azure-dns.com`, `ns2-04.azure-dns.net`, `ns3-04.azure-dns.org`, and `ns4-04.azure-dns.info`
+- Bicep template `bicep/main.bicep` with parameters for the zone name, record name, TTL, and target addresses
 
-```text
-[Client / Resolver]
-        │
-        ▼
-[Azure Anycast Name Servers (ns1-04.azure-dns.com)]
-        │
-        ├── A Record ──> 1.2.3.4 (Host A)
-        └── A Record ──> 1.2.3.5 (Host B)
+## Implementation
+
+### 1. Define the DNS zone in Bicep
+
+Defined the public DNS zone and the `www` A record in `bicep/main.bicep`, with the target IPv4 addresses supplied as an array parameter so the record set can hold multiple endpoints.
+
+### 2. Review the deployed DNS zone
+
+Opened `dnstest.site` in the Azure Portal and confirmed the zone was global, held 3 record sets, and was assigned the four Azure DNS name servers.
+
+![Public DNS zone](images/01-public-dns-zone.png)
+
+## Validation
+
+Queried the authoritative name server directly from Azure Cloud Shell with `nslookup www.dnstest.site ns1-04.azure-dns.com`. Both `1.2.3.4` and `1.2.3.5` were returned for `www.dnstest.site`, confirming round-robin resolution.
+
+![Validate DNS resolution](images/02-validate-dns-resolution.png)
+
+## Key Learnings
+
+- Azure Public DNS zones and authoritative name servers
+- Defining DNS zones and record sets in Bicep
+- Round-robin DNS with multiple A record addresses
+- Record TTL configuration
+- Validating resolution with `nslookup` against an authoritative server
